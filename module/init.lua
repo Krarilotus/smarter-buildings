@@ -267,6 +267,7 @@ local AOB_BUY_GOODS = "53 8B 5C 24 10 55 8B 6C 24 10 56 8B 74 24 10 57 53 55 56 
 local BUY_GOODS_GAME_STATE = { 0x13, { 0xB9 } }
 local BUY_GOODS_PRICE = 0x18
 local AI_RETRY_TICKS = 80             -- an AI lord with nothing to repair looks again 2 s later
+local AI_RETRY_DOUBLINGS = 2          -- ... and up to 8 s later while enemies keep him off
 
 ---------------------------------------------------------------------------------------
 -- Helpers
@@ -680,14 +681,23 @@ local function patchHunters(v, config)
   jumpTo(hunter, hunt, HUNTER_HOOK_SIZE)
 end
 
-local function patchFiremen(search, tiles)
+local function patchFiremen(v, search, tiles)
   local units = readOperand(search, FIRE_UNIT_TILE, "the firemen's fire search") - 0xD4
   expectBytes(search + FIRE_HOOK, { 0x8B, 0x44, 0x24, 0x10 }, "the firemen's fire search")
+  local pass = core.allocate(16, true)
+  v.worldScratch[#v.worldScratch + 1] = { pass + 4, 12 }
   local code = assemble(templates.firemen, {
     UNITS = units,
     UNITS_STATE = units - 0x614,
     FIREMAN = FIREMAN,
     PENALTY = tiles,
+    TICKS = v.TICKS,
+    PASS = pass,
+    PASS_TICK = pass + 4,
+    PASS_UNIT = pass + 8,
+    PASS_LAST = pass + 12,
+    COUNTS = core.allocate(2000 * 8, true),
+    BUILDING_SLOTS = 2000,
     DISTANCE = readOperand(search, FIRE_DISTANCE, "the fire distance"),
     RESUME = search + FIRE_HOOK + FIRE_HOOK_SIZE,
   })
@@ -1109,7 +1119,8 @@ local function enable(self, config)
   end
   if firemen then
     install("Spreading out firemen", function()
-      patchFiremen(fireSearch(), number(config, "firemen", "tiles", 1, 200))
+      v.TICKS = ticks()
+      patchFiremen(v, fireSearch(), number(config, "firemen", "tiles", 1, 200))
     end)
   end
   if unstuck or storageDoors then
@@ -1210,8 +1221,10 @@ local function enable(self, config)
         local minimumGold = number(config, "repair", "ai_minimum_gold", 0, 1000000)
         local buy = scan(AOB_BUY_GOODS, "the market")
         local scratch = core.allocate(16, true)
+        local backoff = core.allocate(4 + 4 * 9, true)
         v.worldScratch[#v.worldScratch + 1] = { data + 4, 4 * 9 }
         v.worldScratch[#v.worldScratch + 1] = { scratch, 16 }
+        v.worldScratch[#v.worldScratch + 1] = { backoff, 4 + 4 * 9 }
         local r = {
           LAST_REPAIR = data + 4,
           INTERVALS = data + 4 + 4 * 9,
@@ -1243,6 +1256,9 @@ local function enable(self, config)
           BUY_PRICE = readCallTarget(buy, BUY_GOODS_PRICE, "the market prices"),
           BUY_GOODS = buy,
           RETRY_TICKS = AI_RETRY_TICKS,
+          RETRY_DOUBLINGS = AI_RETRY_DOUBLINGS,
+          BLOCKED = backoff,
+          BACKOFF = backoff + 4,
         }
         core.writeByte(r.GOLD_ON, repairGold and 1 or 0)
         core.writeInteger(r.DAMAGE, number(config, "repair", "ai_damage", 1, 99))

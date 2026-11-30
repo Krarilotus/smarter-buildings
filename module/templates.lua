@@ -446,18 +446,33 @@ jmp HUNTER_RESUME
 -- building is worked out. Every other fireman already on his way to that fire (state 3) or
 -- putting it out (state 4) makes it look PENALTY tiles further away. ebx = building index,
 -- esi = building + 0xD0, edi = unit index * 0x490.
+-- The search visits buildings in ascending index, so a new search is a new tick, another
+-- fireman or an index not above the last one. Its first burning building counts the other
+-- firemen per fire into COUNTS ({pass, count} per building); the others read their count.
 templates.firemen = [[
 pushad
-mov edx,edi
-add edx,UNITS
-mov ebp,[esi+8]
-xor eax,eax
-mov ecx,[UNITS_STATE]
+mov eax,[TICKS]
+cmp eax,[PASS_TICK]
+jne f_count
+cmp edi,[PASS_UNIT]
+jne f_count
+cmp ebx,[PASS_LAST]
+jg f_counted
+f_count:
+mov [PASS_TICK],eax
+mov [PASS_UNIT],edi
+inc dword [PASS]
+lea edx,[edi+UNITS]
+imul eax,ebx,0x32C
+lea ebp,[esi+8]
+sub ebp,eax
+push ebx
+mov ebx,[PASS]
 mov edi,UNITS+0x490
 mov esi,1
 f_loop:
-cmp esi,ecx
-jge f_done
+cmp esi,[UNITS_STATE]
+jge f_walked
 cmp edi,edx
 je f_next
 cmp word [edi+0x8E],FIREMAN
@@ -469,15 +484,32 @@ je f_target
 cmp word [edi+0x2C0],4
 jne f_next
 f_target:
-cmp word [edi+0x39E],bx
+movzx ecx,word [edi+0x39E]
+cmp ecx,BUILDING_SLOTS
+jae f_next
+imul eax,ecx,0x32C
+mov eax,[ebp+eax]
+cmp eax,[edi+0x3A0]
 jne f_next
-cmp [edi+0x3A0],ebp
-jne f_next
-inc eax
+cmp [COUNTS+ecx*8],ebx
+je f_more
+mov [COUNTS+ecx*8],ebx
+mov dword [COUNTS+ecx*8+4],0
+f_more:
+inc dword [COUNTS+ecx*8+4]
 f_next:
 add edi,0x490
 inc esi
 jmp f_loop
+f_walked:
+pop ebx
+f_counted:
+mov [PASS_LAST],ebx
+xor eax,eax
+mov ecx,[PASS]
+cmp [COUNTS+ebx*8],ecx
+jne f_done
+mov eax,[COUNTS+ebx*8+4]
 f_done:
 imul eax,eax,PENALTY
 add [DISTANCE],eax
@@ -525,8 +557,8 @@ mov ecx,[CURRENT]
 jmp RESUME
 ]]
 
--- aiScan(), cdecl: every AI lord whose repair interval has passed and who has more gold than
--- his minimum gets aiPlayerRepair.
+-- aiScan(), cdecl: the first AI lord whose repair interval has passed and who has more gold
+-- than his minimum gets aiPlayerRepair; one lord a tick, so the next one due goes next tick.
 templates.aiScan = [[
 pushad
 mov ebx,1
@@ -548,6 +580,7 @@ cmp ecx,[MIN_GOLD+eax*4]
 jle s_next
 push ebx
 call AI_PLAYER
+jmp s_end
 s_next:
 inc ebx
 jmp s_player
@@ -560,7 +593,8 @@ ret
 -- building (at least DAMAGE percent below its full health) that does not burn and has no enemy
 -- near, works out the repair cost (wood, stone, gold share), buys the wood and stone he lacks
 -- at the market price (the game's own buyGoods) and repairs it through EXEC. When nothing can be
--- repaired or paid for, he looks again RETRY_TICKS later.
+-- repaired or paid for, he looks again RETRY_TICKS later; when only enemies near kept him from a
+-- building, that wait doubles each time in a row, up to RETRY_DOUBLINGS times.
 templates.aiPlayer = [[
 push ebx
 push esi
@@ -569,6 +603,7 @@ push ebp
 mov ebx,[esp+0x14]
 xor edi,edi
 xor ebp,ebp
+mov [BLOCKED],edi
 mov esi,1
 p_loop:
 cmp esi,[BUILDINGS_STATE+8]
@@ -618,9 +653,12 @@ call ENEMY_CLOSE
 mov edx,eax
 pop eax
 test edx,edx
-jne p_next
+jne p_blocked
 mov ebp,eax
 mov edi,esi
+jmp p_next
+p_blocked:
+mov dword [BLOCKED],1
 p_next:
 inc esi
 jmp p_loop
@@ -722,14 +760,31 @@ call EXEC
 add esp,20
 mov eax,[TICKS]
 mov [LAST_REPAIR+ebx*4],eax
+mov dword [BACKOFF+ebx*4],0
 jmp p_out
 p_none:
+xor edx,edx
+test edi,edi
+jne p_unblocked
+cmp dword [BLOCKED],0
+je p_unblocked
+mov edx,[BACKOFF+ebx*4]
+cmp edx,RETRY_DOUBLINGS
+jae p_retry
+inc dword [BACKOFF+ebx*4]
+jmp p_retry
+p_unblocked:
+mov [BACKOFF+ebx*4],edx
+p_retry:
+mov ecx,edx
+mov edx,RETRY_TICKS
+shl edx,cl
 imul ecx,ebx,0x39F4
 mov ecx,[ecx+AI_TYPES]
 mov ecx,[INTERVALS+ecx*4]
 mov eax,[TICKS]
 sub eax,ecx
-add eax,RETRY_TICKS
+add eax,edx
 mov [LAST_REPAIR+ebx*4],eax
 p_out:
 pop ebp

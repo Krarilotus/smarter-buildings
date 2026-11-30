@@ -593,8 +593,7 @@ ret
 -- building (at least DAMAGE percent below its full health) that does not burn and has no enemy
 -- near, works out the repair cost (wood, stone, gold share), buys the wood and stone he lacks
 -- at the market price (the game's own buyGoods) and repairs it through EXEC. When nothing can be
--- repaired or paid for, he looks again RETRY_TICKS later; when only enemies near kept him from a
--- building, that wait doubles each time in a row, up to RETRY_DOUBLINGS times.
+-- repaired or paid for, he looks again RETRY_TICKS later.
 templates.aiPlayer = [[
 push ebx
 push esi
@@ -603,7 +602,6 @@ push ebp
 mov ebx,[esp+0x14]
 xor edi,edi
 xor ebp,ebp
-mov [BLOCKED],edi
 mov esi,1
 p_loop:
 cmp esi,[BUILDINGS_STATE+8]
@@ -653,12 +651,9 @@ call ENEMY_CLOSE
 mov edx,eax
 pop eax
 test edx,edx
-jne p_blocked
+jne p_next
 mov ebp,eax
 mov edi,esi
-jmp p_next
-p_blocked:
-mov dword [BLOCKED],1
 p_next:
 inc esi
 jmp p_loop
@@ -760,31 +755,14 @@ call EXEC
 add esp,20
 mov eax,[TICKS]
 mov [LAST_REPAIR+ebx*4],eax
-mov dword [BACKOFF+ebx*4],0
 jmp p_out
 p_none:
-xor edx,edx
-test edi,edi
-jne p_unblocked
-cmp dword [BLOCKED],0
-je p_unblocked
-mov edx,[BACKOFF+ebx*4]
-cmp edx,RETRY_DOUBLINGS
-jae p_retry
-inc dword [BACKOFF+ebx*4]
-jmp p_retry
-p_unblocked:
-mov [BACKOFF+ebx*4],edx
-p_retry:
-mov ecx,edx
-mov edx,RETRY_TICKS
-shl edx,cl
 imul ecx,ebx,0x39F4
 mov ecx,[ecx+AI_TYPES]
 mov ecx,[INTERVALS+ecx*4]
 mov eax,[TICKS]
 sub eax,ecx
-add eax,edx
+add eax,RETRY_TICKS
 mov [LAST_REPAIR+ebx*4],eax
 p_out:
 pop ebp

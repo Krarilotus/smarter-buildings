@@ -267,7 +267,6 @@ local AOB_BUY_GOODS = "53 8B 5C 24 10 55 8B 6C 24 10 56 8B 74 24 10 57 53 55 56 
 local BUY_GOODS_GAME_STATE = { 0x13, { 0xB9 } }
 local BUY_GOODS_PRICE = 0x18
 local AI_RETRY_TICKS = 80             -- an AI lord with nothing to repair looks again 2 s later
-local AI_RETRY_DOUBLINGS = 2          -- ... and up to 8 s later while enemies keep him off
 
 ---------------------------------------------------------------------------------------
 -- Helpers
@@ -1221,10 +1220,8 @@ local function enable(self, config)
         local minimumGold = number(config, "repair", "ai_minimum_gold", 0, 1000000)
         local buy = scan(AOB_BUY_GOODS, "the market")
         local scratch = core.allocate(16, true)
-        local backoff = core.allocate(4 + 4 * 9, true)
         v.worldScratch[#v.worldScratch + 1] = { data + 4, 4 * 9 }
         v.worldScratch[#v.worldScratch + 1] = { scratch, 16 }
-        v.worldScratch[#v.worldScratch + 1] = { backoff, 4 + 4 * 9 }
         local r = {
           LAST_REPAIR = data + 4,
           INTERVALS = data + 4 + 4 * 9,
@@ -1256,9 +1253,6 @@ local function enable(self, config)
           BUY_PRICE = readCallTarget(buy, BUY_GOODS_PRICE, "the market prices"),
           BUY_GOODS = buy,
           RETRY_TICKS = AI_RETRY_TICKS,
-          RETRY_DOUBLINGS = AI_RETRY_DOUBLINGS,
-          BLOCKED = backoff,
-          BACKOFF = backoff + 4,
         }
         core.writeByte(r.GOLD_ON, repairGold and 1 or 0)
         core.writeInteger(r.DAMAGE, number(config, "repair", "ai_damage", 1, 99))

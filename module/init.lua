@@ -172,6 +172,7 @@ local PANEL_PLACES = {
   [24] = { move = { 80, 0 } },           -- tunneler's guild
   [44] = { absolute = { 230, 562 } },    -- mercenary post: middle, at the bottom
   [1] = { absolute = { 230, 422 } },     -- barracks: middle, on the stone under the crenellations
+  [57] = { absolute = { 259, 572 } },    -- marketplace trade screen: under the Sell button
 }
 -- Panels whose own items (the recruit portraits) would cover the button: it is drawn from their
 -- own bottom text line, which comes after the portraits. (The crenellations themselves are

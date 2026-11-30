@@ -824,7 +824,9 @@ jmp ENEMY_CLOSE
 -- building when it is the local player's and damaged, at the place POSITIONS gives for the
 -- open panel (by tab; entry 0 is the default). itemX/Y is where the calling item sits, to find
 -- the panel's origin from BUTTON_X/Y. Towers and gates (tabs 36 and 46) have the button
--- already. Sets VISIBLE, HOVERED and RECT for the click and the cost text.
+-- already. The Marketplace's trade screen (tab 57) has no free place for it: its buttons, goods,
+-- gold, help, back arrow and trade messages fill the panel. Sets VISIBLE, HOVERED and RECT for
+-- the click and the cost text.
 templates.drawButton = [[
 push esi
 push edi
@@ -833,6 +835,8 @@ mov edi,[BUTTON_Y]
 cmp dword [MENU_TAB],36
 je w_out
 cmp dword [MENU_TAB],46
+je w_out
+cmp dword [MENU_TAB],57
 je w_out
 mov eax,[SELECTED]
 test eax,eax

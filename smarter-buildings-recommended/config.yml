@@ -14,19 +14,6 @@ config-sparse:
           unstuck:
             contents:
               suggested-value: true
-        repair:
-          fire_blocks:
-            contents:
-              suggested-value: true
-          button:
-            contents:
-              suggested-value: true
-          gold:
-            contents:
-              suggested-value: true
-          ai:
-            contents:
-              suggested-value: true
         firemen:
           spread:
             contents:
@@ -41,6 +28,22 @@ config-sparse:
           dairy_scrub:
             contents:
               suggested-value: true
+        repair:
+          button:
+            contents:
+              suggested-value: true
+          fire_blocks:
+            contents:
+              suggested-value: true
+          gold:
+            contents:
+              suggested-value: true
+          ai:
+            contents:
+              suggested-value: true
+          ai_damage:
+            contents:
+              suggested-value: 5
         stables:
           panel:
             contents:
@@ -49,6 +52,10 @@ config-sparse:
             contents:
               suggested-value: true
           slowdown:
+            contents:
+              suggested-value: true
+        blacksmith:
+          maces:
             contents:
               suggested-value: true
         hunters:

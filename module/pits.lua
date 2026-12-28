@@ -14,8 +14,8 @@
   * open_time: how long an open pit stays (percent of the game's 2000 updates) before it is gone.
 
   The function's start is hooked by Improved Tunnelers (tunnellers digging are safe), so the
-  pattern starts after it; the damage instruction's number is set by Rebalancer, so it is read
-  when this runs.
+  pattern starts after it; the damage instruction's number is set by Rebalancer (0 included), so
+  this runs after every module's enable and reads it then.
 ]]
 
 local pits = {}
@@ -147,8 +147,8 @@ function pits.install(env, stacked, openPercent, damage)
   local health = core.readInteger(f + DAMAGE + 2)
   local full = core.readInteger(f + DAMAGE + 6)
   if full >= 0x80000000 then full = full - 0x100000000 end
-  if full >= 0 then error("the killing pit's damage is not a loss of health", 0) end
   if damage and damage > 0 then full = -damage end
+  if full > 0 then error("the killing pit's damage is not a loss of health", 0) end
   local open = math.floor(full * openPercent / 100 + 0.5)
   local stages = { full, open, math.floor(open / 3 + 0.5), math.floor(open / 9 + 0.5) }
   local units = core.readInteger(f + UNIT_TILE + 2) - 0xD4

@@ -68,8 +68,8 @@ local DAMAGE_SCRIPT = [[
 
 -- Only a pit that was armed is marked sprung (bx = 1). The pit's state (+0x12C): 0 armed, 1
 -- springing (its opening pictures, by a frame count), 2 open (gone after a while), -1 / -2 closing.
--- Writing 1 again into an open pit restarted the opening with a frame count past the end of
--- its picture list, and the game drew a picture that is not there (a crash, 1.0.16).
+-- Writing 1 again into an open pit restarts the opening with a frame count past the end of its
+-- picture list, and the game draws a picture that is not there (a crash).
 -- esp: ebx, edi, esi, return, unit (the function pushed esi, edi, ebx)
 local SPRUNG_SCRIPT = [[
   cmp byte [FORCE], 0
